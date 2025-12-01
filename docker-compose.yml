@@ -1,0 +1,83 @@
+services:
+  backend:
+    build: ./apps/backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./apps/backend:/app
+      - backend-data:/data
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=local
+      - DATABASE_URL=postgresql+asyncpg://docquery:docquery@db:5432/docquery
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY=minio
+      - S3_SECRET_KEY=minio123
+      - AUTH_SECRET=devsecret
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - minio
+
+  frontend:
+    build:
+      context: ./apps/frontend
+    command: npm run dev
+    volumes:
+      - ./apps/frontend:/app
+      - /app/node_modules
+    env_file:
+      - .env
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=docquery
+      - POSTGRES_PASSWORD=docquery
+      - POSTGRES_DB=docquery
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  cache:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address :9001
+    environment:
+      - MINIO_ROOT_USER=minio
+      - MINIO_ROOT_PASSWORD=minio123
+    volumes:
+      - minio-data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  chroma:
+    image: ghcr.io/chroma-core/chroma:0.4.15
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ALLOW_RESET=TRUE
+      - PIP_CONSTRAINT=/constraints-chroma.txt
+    volumes:
+      - chroma-data:/chroma/chroma
+      - ./constraints-chroma.txt:/constraints-chroma.txt:ro
+    ports:
+      - "8001:8000"
+
+volumes:
+  backend-data:
+  db-data:
+  minio-data:
+  chroma-data:

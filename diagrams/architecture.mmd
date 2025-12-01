@@ -1,0 +1,16 @@
+flowchart LR
+    User["User (Google OAuth)"] --> Next["Next.js + Auth.js"]
+    Next -- "JWT / fetch" --> API["FastAPI"]
+    Next -- "WebSocket" --> WS["Session Manager"]
+    API -- "Upload/PDF" --> S3["MinIO / S3"]
+    API -- "Metadata" --> DB[(Postgres)]
+    API --> Chroma["Chroma/FAISS/Pinecone"]
+    API --> Agents["Google ADK Orchestrator"]
+    Agents --> RAG["Retriever Agent (LangChain RAG)"]
+    Agents --> Analyze["Analysis Agent (Pydantic AI)"]
+    Agents --> Summ["Summarization Agent"]
+    RAG --> Chroma
+    RAG --> Gemini["Vertex AI / Gemini"]
+    Analyze --> Gemini
+    Summ --> Gemini
+    WS -->|"broadcast"| Next
